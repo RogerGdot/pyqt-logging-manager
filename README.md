@@ -390,4 +390,4 @@ Alle Einträge propagieren automatisch zum Root-Logger und damit zu allen Handle
 
 ## Lizenz
 
-Intern — DLR, Institut für Technische Thermodynamik.
+Intern — DLR FM-KP
