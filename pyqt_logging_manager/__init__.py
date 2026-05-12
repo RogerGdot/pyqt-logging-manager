@@ -2,7 +2,7 @@
 pyqt-logging-manager
 ====================
 
-Wiederverwendbare Logging-Utilities für PyQt6-Anwendungen.
+Reusable logging utilities for PyQt6 applications.
 """
 
 from pyqt_logging_manager.logging_helpers import (
