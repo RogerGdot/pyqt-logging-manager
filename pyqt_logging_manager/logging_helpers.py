@@ -177,6 +177,7 @@ class LoggingManager:
         formatter_width: int | None = None,
         columns: list[tuple["LogColumn", int]] | None = None,
         separator: str = "\t",
+        max_records: int | None = None,
     ) -> None:
         """Initialize the LoggingManager and set up all file handlers.
 
@@ -194,6 +195,7 @@ class LoggingManager:
             formatter_width:  Line wrap width in characters (default: 128).
             columns:          Structured column definition as a list of (LogColumn, width).
             separator:        Separator between columns (default: tab).
+            max_records:      Maximum GUI/history entries; None keeps all entries.
         """
         # --- Store configuration ---
         self.system_name = system_name
@@ -205,6 +207,9 @@ class LoggingManager:
         self.debug = debug
         self.max_bytes = max_bytes        # Max. file size per handler, applies to all.
         self.backup_count = backup_count  # Max. number of backup files per handler.
+        if max_records is not None and max_records < 1:
+            raise ValueError("max_records must be at least 1 or None")
+        self.max_records = max_records
 
         # --- Internal state ---
         # All log records as (message, level, levelname) tuples for the history dialogs.
@@ -350,6 +355,8 @@ class LoggingManager:
             widget: QTextEdit widget for log output.
         """
         self._widget = widget
+        if self.max_records is not None:
+            widget.document().setMaximumBlockCount(self.max_records)
         self._gui_handler = GuiLogger()
         self._gui_handler.setLevel(self.level)
         self._gui_handler.setFormatter(self._formatter)
@@ -373,6 +380,8 @@ class LoggingManager:
             levelname=levelname,
             log_records=self.log_records,
         )
+        if self.max_records is not None:
+            del self.log_records[:-self.max_records]
 
         # Update open dialogs live with the new record.
         if self._history_dialog is not None:
@@ -416,7 +425,7 @@ class LoggingManager:
             parent: Optional parent widget for dialog positioning.
         """
         if self._history_dialog is None or not self._history_dialog.isVisible():
-            self._history_dialog = LogHistoryDialog(self.log_records, mode="all", parent=parent)
+            self._history_dialog = LogHistoryDialog(self.log_records, mode="all", parent=parent, max_records=self.max_records)
             # Clear the reference when the dialog is closed.
             self._history_dialog.finished.connect(lambda: setattr(self, "_history_dialog", None))
             self._history_dialog.show()
@@ -434,7 +443,7 @@ class LoggingManager:
             parent: Optional parent widget for dialog positioning.
         """
         if self._error_dialog is None or not self._error_dialog.isVisible():
-            self._error_dialog = LogHistoryDialog(self.log_records, mode="errors", parent=parent)
+            self._error_dialog = LogHistoryDialog(self.log_records, mode="errors", parent=parent, max_records=self.max_records)
             # Clear the reference when the dialog is closed.
             self._error_dialog.finished.connect(lambda: setattr(self, "_error_dialog", None))
             self._error_dialog.show()
@@ -452,17 +461,25 @@ class LogHistoryDialog(QDialog):
     - 'errors': Shows warnings and errors only, with a checkbox to hide warnings.
     """
 
-    def __init__(self, log_records: list[tuple[str, int, str]], mode: str = "all", parent: QWidget | None = None):
+    def __init__(
+        self,
+        log_records: list[tuple[str, int, str]],
+        mode: str = "all",
+        parent: QWidget | None = None,
+        max_records: int | None = None,
+    ):
         """Initialize the log history dialog.
 
         Args:
             log_records: List of (message, level, levelname) tuples.
             mode:        Display mode: 'all' or 'errors' (default: 'all').
             parent:      Optional parent widget.
+            max_records: Maximum displayed entries; None keeps all entries.
         """
         super().__init__(parent)
         self.log_records = log_records
         self.mode = mode
+        self.max_records = max_records
         self.current_filter = logging.WARNING if mode == "errors" else logging.DEBUG
         self.hide_warnings = False
 
@@ -514,6 +531,8 @@ class LogHistoryDialog(QDialog):
         # Monospace font for correct column alignment.
         self.log_text_edit = QTextEdit()
         self.log_text_edit.setReadOnly(True)
+        if self.max_records is not None:
+            self.log_text_edit.document().setMaximumBlockCount(self.max_records)
         self.log_text_edit.setFont(QFont("Consolas", 9))
         layout.addWidget(self.log_text_edit)
         self.setLayout(layout)

@@ -35,5 +35,5 @@ __all__ = [
     "rotate_default_log_files",
 ]
 
-__version__ = "0.1.0"
+__version__ = "1.1.0"
 __author__ = "Gregor Oppitz"

@@ -155,6 +155,7 @@ LoggingManager(
     formatter_width: int | None = None,
     columns: list[tuple[LogColumn, int]] | None = None,
     separator: str = "\t",
+    max_records: int | None = None,
 )
 ```
 
@@ -173,6 +174,7 @@ LoggingManager(
 | `formatter_width` | `int \| None` | `128` | Automatic line wrap width. |
 | `columns` | `list \| None` | `None` | Structured column definition; see `LogColumn`. |
 | `separator` | `str` | `"\t"` | Separator between columns. |
+| `max_records` | `int \| None` | `None` | Maximum entries retained in GUI widgets and history dialogs. |
 
 **Formatter priority:** `formatter_string` > `columns` > default format.
 
