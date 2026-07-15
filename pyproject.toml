@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pyqt-logging-manager"
-version = "1.1.0"
+version = "1.1.1"
 description = "Reusable logging utilities for PyQt6 applications"
 authors = [
     { name = "RogerGdot", email = "rogergdot@gmail.com" }
