@@ -47,6 +47,32 @@ from PyQt6.QtWidgets import (
 )
 
 
+_WINDOWS_RESERVED_NAMES = {
+    "CON", "PRN", "AUX", "NUL",
+    *(f"COM{i}" for i in range(1, 10)),
+    *(f"LPT{i}" for i in range(1, 10)),
+}
+
+
+def _safe_filename_component(value: str) -> str:
+    """Return a filesystem-safe name without path separators."""
+    safe_name = "".join(char if char.isalnum() or char in "_-" else "_" for char in value) or "log"
+    return f"_{safe_name}" if safe_name.upper() in _WINDOWS_RESERVED_NAMES else safe_name
+
+
+def _safe_log_path(log_dir: str, filename: str) -> str:
+    """Return a log path and reject symlinks or paths outside log_dir."""
+    directory = os.path.realpath(log_dir)
+    filepath = os.path.realpath(os.path.join(directory, filename))
+    try:
+        is_inside = os.path.commonpath((directory, filepath)) == directory
+    except ValueError:
+        is_inside = False
+    if not is_inside:
+        raise ValueError("log file path must stay inside log_dir")
+    return filepath
+
+
 class GuiLogger(QObject, logging.Handler):
     """Qt-based logging handler that forwards records as signals.
 
@@ -270,7 +296,7 @@ class LoggingManager:
         # Create the directory if it does not exist yet.
         os.makedirs(self.log_dir, exist_ok=True)
 
-        safe_name = self.system_name.replace(" ", "_")
+        safe_name = _safe_filename_component(self.system_name)
         timestamp = time.strftime("%Y-%m-%d %H:%M:%S")
         # Append the version string only when it was provided.
         version_str = f" v{self.system_version}" if self.system_version else ""
@@ -315,7 +341,7 @@ class LoggingManager:
             header:   First line in the log file.
             level:    Minimum log level for this handler.
         """
-        filepath = os.path.join(self.log_dir, filename)
+        filepath = _safe_log_path(self.log_dir, filename)
 
         # Delete the old file and all backup files if requested.
         if self.delete_old_logs:
@@ -326,8 +352,9 @@ class LoggingManager:
                 if os.path.exists(backup):
                     os.remove(backup)
 
-        # Write the header line before the handler takes over the file.
-        with open(filepath, "w", encoding="utf-8") as f:
+        # Preserve existing log entries unless deletion was explicitly requested.
+        mode = "w" if self.delete_old_logs else "a"
+        with open(filepath, mode, encoding="utf-8") as f:
             f.write(f"{header}\n")
 
         # Create the handler: rotate at max_bytes and keep backup_count old files.
@@ -683,7 +710,7 @@ def setup_multi_handler_logger(
     Note: LoggingManager is recommended for new projects.
 
     Args:
-        system_name:      System name; spaces are replaced with underscores for file names.
+        system_name:      System name; unsafe file-name characters become underscores.
         log_dir:          Directory for log files.
         gui_handler:      GuiLogger instance connected to GUI output.
         logger_level:     Minimum root logger level (default: INFO).
@@ -693,9 +720,9 @@ def setup_multi_handler_logger(
     Returns:
         Tuple of (root_logger, file_handler, error_file_handler).
     """
-    safe_name = system_name.replace(" ", "_")
-    logfile = os.path.join(log_dir, f"{safe_name}.log")
-    error_logfile = os.path.join(log_dir, f"{safe_name}_Error.log")
+    safe_name = _safe_filename_component(system_name)
+    logfile = _safe_log_path(log_dir, f"{safe_name}.log")
+    error_logfile = _safe_log_path(log_dir, f"{safe_name}_Error.log")
 
     if delete_old_logs:
         for f in (logfile, error_logfile):
@@ -744,8 +771,8 @@ def add_measurement_log_handler(
     Returns:
         The created FileHandler for a later call to remove_measurement_log_handler.
     """
-    safe_name = measurement_name.replace(" ", "_")
-    logfile = os.path.join(log_dir, f"MeasLog_{safe_name}.log")
+    safe_name = _safe_filename_component(measurement_name)
+    logfile = _safe_log_path(log_dir, f"MeasLog_{safe_name}.log")
 
     with open(logfile, "w", encoding="utf-8") as f:
         f.write(f"Measurement Log - {measurement_name} - {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
@@ -777,15 +804,15 @@ def rotate_default_log_files(system_name: str, log_dir: str, max_backups: int = 
     copies, the oldest one is deleted.
 
     Args:
-        system_name:  System name; spaces are replaced with underscores for file names.
+        system_name:  System name; unsafe file-name characters become underscores.
         log_dir:      Directory containing the log files.
         max_backups:  Maximum number of backup copies (default: 5).
     """
-    safe_name = system_name.replace(" ", "_")
+    safe_name = _safe_filename_component(system_name)
     root_logger = logging.getLogger()
 
     for suffix, label in [("", "Application Log"), ("_Error", "Error Log")]:
-        log_path = os.path.join(log_dir, f"{safe_name}{suffix}.log")
+        log_path = _safe_log_path(log_dir, f"{safe_name}{suffix}.log")
 
         target_handler = None
         for h in root_logger.handlers:
