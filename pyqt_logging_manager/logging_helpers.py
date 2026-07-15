@@ -46,9 +46,11 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-
 _WINDOWS_RESERVED_NAMES = {
-    "CON", "PRN", "AUX", "NUL",
+    "CON",
+    "PRN",
+    "AUX",
+    "NUL",
     *(f"COM{i}" for i in range(1, 10)),
     *(f"LPT{i}" for i in range(1, 10)),
 }
@@ -118,7 +120,7 @@ class WrappingFormatter(logging.Formatter):
         # Split prefix (timestamp, level, name) from the body (message + traceback).
         idx = no_exc.find(msg)
         prefix = no_exc[:idx]
-        body = full[len(prefix):]
+        body = full[len(prefix) :]
 
         # Wrap each body line individually.
         wrapped = []
@@ -145,13 +147,14 @@ class LogColumn(Enum):
 
     Width 0 means no padding; the field is as wide as needed.
     """
-    TIMESTAMP = "%(asctime)s"    # Date and time
-    LEVEL     = "%(levelname)s"  # Log-Level (DEBUG, INFO, WARNING ...)
-    LOGGER    = "%(name)s"       # Logger name, e.g. "MAIN" or "CALC_ENGINE"
-    MESSAGE   = "%(message)s"    # The actual log message
-    FILE      = "%(filename)s"   # Source file without path
-    LINE      = "%(lineno)d"     # Source line number
-    FUNCTION  = "%(funcName)s"   # Function name
+
+    TIMESTAMP = "%(asctime)s"  # Date and time
+    LEVEL = "%(levelname)s"  # Log-Level (DEBUG, INFO, WARNING ...)
+    LOGGER = "%(name)s"  # Logger name, e.g. "MAIN" or "CALC_ENGINE"
+    MESSAGE = "%(message)s"  # The actual log message
+    FILE = "%(filename)s"  # Source file without path
+    LINE = "%(lineno)d"  # Source line number
+    FUNCTION = "%(funcName)s"  # Function name
 
 
 class LoggingManager:
@@ -231,7 +234,7 @@ class LoggingManager:
         self.delete_old_logs = delete_old_logs
         self.error_log = error_log
         self.debug = debug
-        self.max_bytes = max_bytes        # Max. file size per handler, applies to all.
+        self.max_bytes = max_bytes  # Max. file size per handler, applies to all.
         self.backup_count = backup_count  # Max. number of backup files per handler.
         if max_records is not None and max_records < 1:
             raise ValueError("max_records must be at least 1 or None")
@@ -241,14 +244,14 @@ class LoggingManager:
         # All log records as (message, level, levelname) tuples for the history dialogs.
         self.log_records: list[tuple[str, int, str]] = []
 
-        self._widget: QTextEdit | None = None               # Reference to the GUI widget
-        self._gui_handler: GuiLogger | None = None          # Qt signal handler for GUI output
-        self._file_handler: logging.handlers.RotatingFileHandler | None = None        # Main log
+        self._widget: QTextEdit | None = None  # Reference to the GUI widget
+        self._gui_handler: GuiLogger | None = None  # Qt signal handler for GUI output
+        self._file_handler: logging.handlers.RotatingFileHandler | None = None  # Main log
         self._error_file_handler: logging.handlers.RotatingFileHandler | None = None  # Error-Log
         self._debug_file_handler: logging.handlers.RotatingFileHandler | None = None  # Debug-Log
 
         self._history_dialog: LogHistoryDialog | None = None  # Reference to the open history dialog
-        self._error_dialog: LogHistoryDialog | None = None    # Reference to the open error dialog
+        self._error_dialog: LogHistoryDialog | None = None  # Reference to the open error dialog
 
         # --- Create formatter ---
         # Priority: formatter_string > columns > default
@@ -408,7 +411,7 @@ class LoggingManager:
             log_records=self.log_records,
         )
         if self.max_records is not None:
-            del self.log_records[:-self.max_records]
+            del self.log_records[: -self.max_records]
 
         # Update open dialogs live with the new record.
         if self._history_dialog is not None:
@@ -612,6 +615,7 @@ class LogHistoryDialog(QDialog):
 # Standalone helper functions
 # ---------------------------------------------------------------------------
 
+
 def get_color_for_level(level: int) -> str:
     """Return the display color for a log level.
 
@@ -681,6 +685,7 @@ def setup_exception_hook(
         show_dialog: If True, a QMessageBox dialog is displayed (default: True).
         parent:      Optional parent widget for the dialog.
     """
+
     def exception_handler(exc_type, exc_value, exc_traceback):
         if issubclass(exc_type, KeyboardInterrupt):
             sys.__excepthook__(exc_type, exc_value, exc_traceback)
