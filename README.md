@@ -1,8 +1,10 @@
 # pyqt-logging-manager
 
-Reusable logging utilities for PyQt6 applications, developed at DLR.
+Reusable logging utilities for PyQt6 applications.
 
 This package wraps the complete logging setup - file handlers, GUI handler, and history dialogs - in one `LoggingManager` class that can be reused in PyQt6 projects without project-specific changes.
+
+Current version: **1.1.1**
 
 ---
 
@@ -26,8 +28,10 @@ This package wraps the complete logging setup - file handlers, GUI handler, and 
 - **Optional handlers** for main logs, error logs, and debug logs.
 - **GUI integration** through `QTextEdit` with level-based color coding.
 - **Log history dialogs** with filter buttons (All / Warnings + Errors / Errors Only).
+- **Bounded GUI history** through the optional `max_records` setting.
 - **Structured formatter configuration** through the `LogColumn` enum instead of raw format strings.
 - **Thread-safe GUI logging**: `GuiLogger` forwards records from worker threads to the GUI thread through a Qt signal.
+- **Safe log paths**: generated file names cannot escape the configured log directory.
 - **No project-specific code** and no external runtime dependency besides PyQt6.
 
 ---
@@ -40,6 +44,12 @@ This package wraps the complete logging setup - file handlers, GUI handler, and 
 ---
 
 ## Installation
+
+### Install From PyPI
+
+```bash
+pip install pyqt-logging-manager
+```
 
 ### Editable Install From A Local Checkout
 
@@ -62,7 +72,7 @@ pip install git+ssh://git@gitlab.dlr.de/fm/fks/thermoelektrik/python-lib/pyqt-lo
 ### Install A Specific Version Or Tag
 
 ```bash
-pip install git+ssh://git@gitlab.dlr.de/fm/fks/thermoelektrik/python-lib/pyqt-logging-manager.git@v0.1.0
+pip install git+ssh://git@gitlab.dlr.de/fm/fks/thermoelektrik/python-lib/pyqt-logging-manager.git@v1.1.1
 ```
 
 ---
@@ -100,6 +110,8 @@ self.log_manager.connect_widget(self.plainLog)
 ```
 
 Creates: `logs/MyApplication.log`
+
+`LoggingManager` currently attaches its handlers to Python's root logger. This allows loggers created in other modules with `logging.getLogger(...)` to use the same handlers without receiving a manager instance.
 
 ### Full Configuration
 
@@ -161,11 +173,11 @@ LoggingManager(
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `system_name` | `str` | - | Application name used for file names and log headers. |
+| `system_name` | `str` | - | Application name used for log headers and as the sanitized file-name base. |
 | `system_version` | `str` | `""` | Optional version shown in the log header. |
 | `log_dir` | `str \| None` | `None` | Directory for log files. `None` means GUI-only logging. |
 | `level` | `int` | `logging.INFO` | Minimum root logger level. |
-| `delete_old_logs` | `bool` | `True` | Delete log files and backups at startup. |
+| `delete_old_logs` | `bool` | `True` | Delete current log files and rotating backups at startup. When `False`, existing logs are preserved and a new start header is appended. |
 | `error_log` | `bool` | `False` | Create a separate error FileHandler for `WARNING` and above. |
 | `debug` | `bool` | `False` | Create a debug RotatingFileHandler for `DEBUG` and above. |
 | `max_bytes` | `int` | `20_000_000` | Maximum file size in bytes for all file handlers. |
@@ -177,6 +189,28 @@ LoggingManager(
 | `max_records` | `int \| None` | `None` | Maximum entries retained in GUI widgets and history dialogs. |
 
 **Formatter priority:** `formatter_string` > `columns` > default format.
+
+### Log File Names And Existing Logs
+
+Only letters, numbers, `_`, and `-` from `system_name` are used unchanged in generated file names. Spaces, path separators, dots, and other characters become `_`. Windows-reserved names such as `CON`, `NUL`, `COM1`, and `LPT1` receive a leading underscore.
+
+```text
+My Application  -> My_Application.log
+../outside      -> ___outside.log
+CON             -> _CON.log
+```
+
+All resolved log paths must remain inside `log_dir`; paths through symlinks to files outside that directory are rejected with `ValueError`.
+
+The default `delete_old_logs=True` starts with fresh log files. To keep logs across application starts, set:
+
+```python
+self.log_manager = LoggingManager(
+    system_name="MyApplication",
+    log_dir="logs/",
+    delete_old_logs=False,
+)
+```
 
 ### Methods
 
@@ -327,6 +361,12 @@ handler = add_measurement_log_handler(
 # End measurement
 remove_measurement_log_handler(handler)
 ```
+
+Measurement names use the same safe file-name conversion as `system_name`.
+
+### Legacy Helpers
+
+`setup_multi_handler_logger()` and `rotate_default_log_files()` remain available for existing applications. New integrations should prefer `LoggingManager`, which provides rotating handlers and the complete GUI integration through one API.
 
 ---
 
